@@ -1,0 +1,763 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>聊天渲染工具</title>
+    <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+            display: grid;
+            grid-template-columns: 450px 1fr;
+            gap: 20px;
+            height: calc(100vh - 40px);
+        }
+
+        /* 输入面板 */
+        .input-panel {
+            background: rgba(255, 255, 255, 0.95);
+            border-radius: 16px;
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            gap: 16px;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+        }
+
+        .panel-title {
+            font-size: 20px;
+            font-weight: 600;
+            color: #333;
+            text-align: center;
+            padding-bottom: 12px;
+            border-bottom: 2px solid #e0e0e0;
+        }
+
+        .format-hint {
+            background: #f0f4ff;
+            border-left: 4px solid #667eea;
+            padding: 12px 14px;
+            border-radius: 0 8px 8px 0;
+            font-size: 13px;
+            color: #555;
+            line-height: 1.6;
+        }
+
+        .format-hint code {
+            background: rgba(102, 126, 234, 0.15);
+            padding: 2px 6px;
+            border-radius: 4px;
+            font-family: 'Consolas', monospace;
+            color: #667eea;
+        }
+
+        .input-group {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            flex: 1;
+            min-height: 0;
+        }
+
+        .input-label {
+            font-size: 14px;
+            font-weight: 500;
+            color: #555;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        textarea {
+            width: 100%;
+            flex: 1;
+            min-height: 200px;
+            padding: 14px;
+            border: 2px solid #e0e0e0;
+            border-radius: 12px;
+            font-size: 14px;
+            line-height: 1.7;
+            resize: none;
+            transition: all 0.3s ease;
+            font-family: 'Consolas', 'Monaco', 'Courier New', monospace;
+        }
+
+        textarea:focus {
+            outline: none;
+            border-color: #667eea;
+            box-shadow: 0 0 0 4px rgba(102, 126, 234, 0.1);
+        }
+
+        .controls {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+            padding-top: 12px;
+            border-top: 2px solid #e0e0e0;
+        }
+
+        .toggle-group {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 12px 16px;
+            background: #f5f5f5;
+            border-radius: 10px;
+        }
+
+        .toggle-label {
+            font-size: 14px;
+            color: #555;
+            font-weight: 500;
+        }
+
+        .toggle-switch {
+            position: relative;
+            width: 52px;
+            height: 28px;
+            background: #ccc;
+            border-radius: 14px;
+            cursor: pointer;
+            transition: background 0.3s ease;
+        }
+
+        .toggle-switch.active {
+            background: #667eea;
+        }
+
+        .toggle-switch::after {
+            content: '';
+            position: absolute;
+            top: 3px;
+            left: 3px;
+            width: 22px;
+            height: 22px;
+            background: white;
+            border-radius: 50%;
+            transition: transform 0.3s ease;
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.2);
+        }
+
+        .toggle-switch.active::after {
+            transform: translateX(24px);
+        }
+
+        .btn-clear {
+            padding: 14px 20px;
+            background: #ff5252;
+            color: white;
+            border: none;
+            border-radius: 10px;
+            font-size: 14px;
+            font-weight: 500;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+
+        .btn-clear:hover {
+            background: #ff1744;
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(255, 23, 68, 0.3);
+        }
+
+        .parse-info {
+            font-size: 12px;
+            color: #888;
+            text-align: center;
+            padding: 8px;
+            background: #f9f9f9;
+            border-radius: 8px;
+        }
+
+        /* 渲染面板 */
+        .render-panel {
+            background: rgba(255, 255, 255, 0.95);
+            border-radius: 16px;
+            display: flex;
+            flex-direction: column;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+            overflow: hidden;
+        }
+
+        .render-header {
+            padding: 16px 24px;
+            background: linear-gradient(90deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .render-title {
+            font-size: 18px;
+            font-weight: 600;
+        }
+
+        .render-stats {
+            display: flex;
+            gap: 16px;
+            font-size: 13px;
+        }
+
+        .stat-item {
+            padding: 4px 12px;
+            background: rgba(255, 255, 255, 0.2);
+            border-radius: 20px;
+        }
+
+        .chat-container {
+            flex: 1;
+            overflow-y: auto;
+            padding: 24px;
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+            background: #f8f9fa;
+        }
+
+        .empty-state {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            height: 100%;
+            color: #999;
+            text-align: center;
+        }
+
+        .empty-icon {
+            font-size: 72px;
+            margin-bottom: 20px;
+            opacity: 0.5;
+        }
+
+        .empty-text {
+            font-size: 16px;
+            line-height: 1.6;
+        }
+
+        .empty-hint {
+            font-size: 13px;
+            color: #bbb;
+            margin-top: 8px;
+        }
+
+        /* 聊天气泡 */
+        .message {
+            display: flex;
+            max-width: 90%;
+            animation: fadeIn 0.3s ease;
+        }
+
+        @keyframes fadeIn {
+            from {
+                opacity: 0;
+                transform: translateY(10px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .message.user {
+            align-self: flex-end;
+            flex-direction: row-reverse;
+        }
+
+        .message.assistant {
+            align-self: flex-start;
+        }
+
+        .message-header {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            margin-bottom: 6px;
+            font-size: 12px;
+            color: #888;
+        }
+
+        .message.user .message-header {
+            flex-direction: row-reverse;
+            color: #4CAF50;
+        }
+
+        .message.assistant .message-header {
+            color: #2196F3;
+        }
+
+        .message-id {
+            font-weight: 600;
+            font-family: 'Consolas', monospace;
+            background: rgba(0,0,0,0.05);
+            padding: 2px 8px;
+            border-radius: 4px;
+        }
+
+        .avatar {
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 18px;
+            flex-shrink: 0;
+            margin: 0 12px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.15);
+        }
+
+        .message.user .avatar {
+            background: linear-gradient(135deg, #4CAF50 0%, #45a049 100%);
+        }
+
+        .message.assistant .avatar {
+            background: linear-gradient(135deg, #2196F3 0%, #1976D2 100%);
+        }
+
+        .bubble-wrapper {
+            display: flex;
+            flex-direction: column;
+        }
+
+        .bubble {
+            padding: 16px 20px;
+            border-radius: 18px;
+            font-size: 14px;
+            line-height: 1.8;
+            word-wrap: break-word;
+            box-shadow: 0 2px 12px rgba(0, 0, 0, 0.08);
+        }
+
+        .message.user .bubble {
+            background: linear-gradient(135deg, #4CAF50 0%, #45a049 100%);
+            color: white;
+            border-bottom-right-radius: 4px;
+        }
+
+        .message.assistant .bubble {
+            background: white;
+            color: #333;
+            border-bottom-left-radius: 4px;
+        }
+
+        /* Markdown 样式 */
+        .bubble.markdown-content h1,
+        .bubble.markdown-content h2,
+        .bubble.markdown-content h3,
+        .bubble.markdown-content h4 {
+            margin: 14px 0 10px 0;
+            font-weight: 600;
+        }
+
+        .bubble.markdown-content h1 { font-size: 1.5em; }
+        .bubble.markdown-content h2 { font-size: 1.3em; }
+        .bubble.markdown-content h3 { font-size: 1.15em; }
+
+        .bubble.markdown-content p {
+            margin: 10px 0;
+        }
+
+        .bubble.markdown-content p:first-child {
+            margin-top: 0;
+        }
+
+        .bubble.markdown-content p:last-child {
+            margin-bottom: 0;
+        }
+
+        .bubble.markdown-content code {
+            background: rgba(0, 0, 0, 0.08);
+            padding: 2px 8px;
+            border-radius: 4px;
+            font-family: 'Consolas', 'Monaco', monospace;
+            font-size: 0.9em;
+        }
+
+        .message.user .bubble.markdown-content code {
+            background: rgba(255, 255, 255, 0.2);
+        }
+
+        .bubble.markdown-content pre {
+            background: #2d2d2d;
+            color: #f8f8f2;
+            padding: 16px;
+            border-radius: 10px;
+            overflow-x: auto;
+            margin: 14px 0;
+        }
+
+        .bubble.markdown-content pre code {
+            background: transparent;
+            padding: 0;
+            color: inherit;
+        }
+
+        .bubble.markdown-content ul,
+        .bubble.markdown-content ol {
+            margin: 10px 0;
+            padding-left: 28px;
+        }
+
+        .bubble.markdown-content li {
+            margin: 6px 0;
+        }
+
+        .bubble.markdown-content blockquote {
+            border-left: 4px solid #667eea;
+            padding-left: 16px;
+            margin: 14px 0;
+            color: #666;
+            font-style: italic;
+        }
+
+        .message.user .bubble.markdown-content blockquote {
+            border-left-color: rgba(255, 255, 255, 0.5);
+            color: rgba(255, 255, 255, 0.95);
+        }
+
+        .bubble.markdown-content a {
+            color: #667eea;
+            text-decoration: none;
+        }
+
+        .message.user .bubble.markdown-content a {
+            color: #a8e6cf;
+            text-decoration: underline;
+        }
+
+        .bubble.markdown-content table {
+            border-collapse: collapse;
+            width: 100%;
+            margin: 14px 0;
+            font-size: 13px;
+        }
+
+        .bubble.markdown-content th,
+        .bubble.markdown-content td {
+            border: 1px solid #ddd;
+            padding: 10px 14px;
+            text-align: left;
+        }
+
+        .bubble.markdown-content th {
+            background: #f5f5f5;
+            font-weight: 600;
+        }
+
+        .bubble.markdown-content img {
+            max-width: 100%;
+            border-radius: 10px;
+            margin: 10px 0;
+        }
+
+        .bubble.markdown-content hr {
+            border: none;
+            border-top: 1px solid rgba(0,0,0,0.1);
+            margin: 16px 0;
+        }
+
+        .message.user .bubble.markdown-content hr {
+            border-top-color: rgba(255,255,255,0.2);
+        }
+
+        /* 滚动条样式 */
+        ::-webkit-scrollbar {
+            width: 8px;
+        }
+
+        ::-webkit-scrollbar-track {
+            background: transparent;
+        }
+
+        ::-webkit-scrollbar-thumb {
+            background: #ccc;
+            border-radius: 4px;
+        }
+
+        ::-webkit-scrollbar-thumb:hover {
+            background: #aaa;
+        }
+
+        /* 响应式 */
+        @media (max-width: 1000px) {
+            .container {
+                grid-template-columns: 1fr;
+                grid-template-rows: auto 1fr;
+            }
+
+            .input-panel {
+                max-height: 350px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <!-- 输入面板 -->
+        <div class="input-panel">
+            <div class="panel-title">对话内容输入</div>
+            
+            <div class="format-hint">
+                <strong>格式说明：</strong><br>
+                使用 <code>----------</code> 分隔每条消息<br>
+                <code>id: N</code> 标识序号<br>
+                <code>prompt:</code> 用户消息 / <code>response:</code> AI回复
+            </div>
+            
+            <div class="input-group">
+                <label class="input-label">原始对话内容</label>
+                <textarea id="contentInput" placeholder="在此粘贴对话内容...
+
+格式示例：
+----------
+id: 1
+prompt: 你好，请介绍一下自己
+
+----------
+id: 2
+response: 你好！我是AI助手，很高兴为你服务。
+
+----------
+id: 3
+prompt: 今天天气怎么样？
+
+----------
+id: 4
+response: 我无法获取实时天气信息，建议你查看天气预报应用。"></textarea>
+            </div>
+            
+            <div class="controls">
+                <div class="toggle-group">
+                    <span class="toggle-label">渲染 Markdown</span>
+                    <div class="toggle-switch active" id="markdownToggle"></div>
+                </div>
+                <div class="parse-info" id="parseInfo">等待输入...</div>
+                <button class="btn-clear" id="clearBtn">清空内容</button>
+            </div>
+        </div>
+        
+        <!-- 渲染面板 -->
+        <div class="render-panel">
+            <div class="render-header">
+                <span class="render-title">聊天预览</span>
+                <div class="render-stats">
+                    <span class="stat-item" id="msgCount">0 条消息</span>
+                    <span class="stat-item" id="renderMode">Markdown 渲染</span>
+                </div>
+            </div>
+            <div class="chat-container" id="chatContainer">
+                <div class="empty-state">
+                    <div class="empty-icon">💬</div>
+                    <div class="empty-text">在左侧输入对话内容<br>即可实时预览聊天效果</div>
+                    <div class="empty-hint">支持多轮对话解析</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // DOM 元素
+        const contentInput = document.getElementById('contentInput');
+        const markdownToggle = document.getElementById('markdownToggle');
+        const clearBtn = document.getElementById('clearBtn');
+        const chatContainer = document.getElementById('chatContainer');
+        const parseInfo = document.getElementById('parseInfo');
+        const msgCount = document.getElementById('msgCount');
+        const renderMode = document.getElementById('renderMode');
+
+        // 状态
+        let isMarkdownEnabled = true;
+
+        // 切换 Markdown 渲染
+        markdownToggle.addEventListener('click', () => {
+            isMarkdownEnabled = !isMarkdownEnabled;
+            markdownToggle.classList.toggle('active', isMarkdownEnabled);
+            renderMode.textContent = isMarkdownEnabled ? 'Markdown 渲染' : '纯文本渲染';
+            render();
+        });
+
+        // 清空内容
+        clearBtn.addEventListener('click', () => {
+            contentInput.value = '';
+            render();
+        });
+
+        // 自动渲染（防抖）
+        let debounceTimer;
+        function debouncedRender() {
+            clearTimeout(debounceTimer);
+            debounceTimer = setTimeout(render, 150);
+        }
+
+        contentInput.addEventListener('input', debouncedRender);
+
+        // 解析对话内容
+        function parseContent(text) {
+            const messages = [];
+            
+            // 使用 ---------- 分割
+            const blocks = text.split(/----------+/).filter(b => b.trim());
+            
+            for (const block of blocks) {
+                const lines = block.trim().split('\n');
+                let id = null;
+                let type = null;
+                let content = [];
+                let isContent = false;
+                
+                for (const line of lines) {
+                    const trimmed = line.trim();
+                    
+                    // 解析 id
+                    const idMatch = trimmed.match(/^id:\s*(\d+)/i);
+                    if (idMatch) {
+                        id = parseInt(idMatch[1]);
+                        continue;
+                    }
+                    
+                    // 解析 prompt
+                    const promptMatch = trimmed.match(/^prompt:\s*(.*)/i);
+                    if (promptMatch) {
+                        type = 'user';
+                        if (promptMatch[1]) {
+                            content.push(promptMatch[1]);
+                        }
+                        isContent = true;
+                        continue;
+                    }
+                    
+                    // 解析 response
+                    const responseMatch = trimmed.match(/^response:\s*(.*)/i);
+                    if (responseMatch) {
+                        type = 'assistant';
+                        if (responseMatch[1]) {
+                            content.push(responseMatch[1]);
+                        }
+                        isContent = true;
+                        continue;
+                    }
+                    
+                    // 收集内容（支持多行）
+                    if (isContent && trimmed !== '') {
+                        content.push(line);
+                    }
+                }
+                
+                if (id && type && content.length > 0) {
+                    messages.push({
+                        id,
+                        type,
+                        content: content.join('\n').trim()
+                    });
+                }
+            }
+            
+            // 按 id 排序
+            messages.sort((a, b) => a.id - b.id);
+            
+            return messages;
+        }
+
+        // 渲染函数
+        function render() {
+            const text = contentInput.value.trim();
+
+            // 如果为空，显示空状态
+            if (!text) {
+                chatContainer.innerHTML = `
+                    <div class="empty-state">
+                        <div class="empty-icon">💬</div>
+                        <div class="empty-text">在左侧输入对话内容<br>即可实时预览聊天效果</div>
+                        <div class="empty-hint">支持多轮对话解析</div>
+                    </div>
+                `;
+                parseInfo.textContent = '等待输入...';
+                msgCount.textContent = '0 条消息';
+                return;
+            }
+
+            // 解析内容
+            const messages = parseContent(text);
+            
+            // 更新统计信息
+            const userCount = messages.filter(m => m.type === 'user').length;
+            const assistantCount = messages.filter(m => m.type === 'assistant').length;
+            parseInfo.textContent = `解析成功: ${userCount} 条用户消息, ${assistantCount} 条AI回复`;
+            msgCount.textContent = `${messages.length} 条消息`;
+
+            // 如果没有解析到消息
+            if (messages.length === 0) {
+                chatContainer.innerHTML = `
+                    <div class="empty-state">
+                        <div class="empty-icon">⚠️</div>
+                        <div class="empty-text">未能解析到有效对话</div>
+                        <div class="empty-hint">请检查格式是否正确</div>
+                    </div>
+                `;
+                return;
+            }
+
+            // 构建聊天内容
+            let html = '';
+
+            for (const msg of messages) {
+                const icon = msg.type === 'user' ? '👤' : '🤖';
+                const label = msg.type === 'user' ? 'User' : 'Assistant';
+                const content = isMarkdownEnabled 
+                    ? marked.parse(msg.content) 
+                    : escapeHtml(msg.content).replace(/\n/g, '<br>');
+                html += createMessageBubble(msg.id, msg.type, label, content, icon);
+            }
+
+            chatContainer.innerHTML = html;
+
+            // 自动滚动到底部
+            chatContainer.scrollTop = chatContainer.scrollHeight;
+        }
+
+        // 创建消息气泡
+        function createMessageBubble(id, type, label, content, icon) {
+            const markdownClass = isMarkdownEnabled ? 'markdown-content' : '';
+            return `
+                <div class="message ${type}">
+                    <div class="avatar">${icon}</div>
+                    <div class="bubble-wrapper">
+                        <div class="message-header">
+                            <span class="message-id">#${id}</span>
+                            <span>${label}</span>
+                        </div>
+                        <div class="bubble ${markdownClass}">${content}</div>
+                    </div>
+                </div>
+            `;
+        }
+
+        // HTML 转义
+        function escapeHtml(text) {
+            const div = document.createElement('div');
+            div.textContent = text;
+            return div.innerHTML;
+        }
+
+        // 初始化
+        render();
+    </script>
+</body>
+</html>
