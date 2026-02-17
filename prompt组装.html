@@ -1,0 +1,439 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Prompt组装工具</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1000px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 15px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.2);
+            overflow: hidden;
+        }
+
+        .header {
+            background: linear-gradient(135deg, #2196F3, #21CBF3);
+            color: white;
+            padding: 30px;
+            text-align: center;
+        }
+
+        .header h1 {
+            font-size: 28px;
+            margin-bottom: 10px;
+        }
+
+        .header p {
+            font-size: 16px;
+            opacity: 0.9;
+        }
+
+        .content {
+            padding: 30px;
+        }
+
+        .input-section {
+            margin-bottom: 30px;
+        }
+
+        .input-group {
+            margin-bottom: 25px;
+        }
+
+        .input-group label {
+            display: block;
+            font-weight: 600;
+            color: #333;
+            margin-bottom: 8px;
+            font-size: 16px;
+        }
+
+        .input-group textarea {
+            width: 100%;
+            padding: 15px;
+            border: 2px solid #e0e0e0;
+            border-radius: 8px;
+            font-size: 14px;
+            line-height: 1.5;
+            resize: vertical;
+            transition: border-color 0.3s;
+            font-family: inherit;
+        }
+
+        .input-group textarea:focus {
+            outline: none;
+            border-color: #2196F3;
+            box-shadow: 0 0 0 3px rgba(33, 150, 243, 0.1);
+        }
+
+        .output-section {
+            margin-top: 30px;
+        }
+
+        .output-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 15px;
+        }
+
+        .output-header h3 {
+            color: #333;
+            font-size: 18px;
+        }
+
+        .button-group {
+            display: flex;
+            gap: 15px;
+        }
+
+        .btn {
+            padding: 12px 24px;
+            border: none;
+            border-radius: 8px;
+            font-size: 14px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, #2196F3, #21CBF3);
+            color: white;
+        }
+
+        .btn-primary:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(33, 150, 243, 0.4);
+        }
+
+        .btn-success {
+            background: linear-gradient(135deg, #4CAF50, #45a049);
+            color: white;
+            padding: 15px 35px;
+            font-size: 16px;
+        }
+
+        .btn-success:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(76, 175, 80, 0.4);
+        }
+
+        .btn-warning {
+            background: linear-gradient(135deg, #FF9800, #F57C00);
+            color: white;
+        }
+
+        .btn-warning:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(255, 152, 0, 0.4);
+        }
+
+        .output-area {
+            width: 100%;
+            height: 250px;
+            padding: 15px;
+            border: 2px solid #e0e0e0;
+            border-radius: 8px;
+            font-size: 14px;
+            line-height: 1.6;
+            resize: vertical;
+            background-color: #f8f9fa;
+            font-family: 'Courier New', monospace;
+        }
+
+        .toast {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            background: #4CAF50;
+            color: white;
+            padding: 15px 25px;
+            border-radius: 8px;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+            transform: translateX(100%);
+            transition: transform 0.3s;
+            z-index: 1000;
+        }
+
+        .toast.show {
+            transform: translateX(0);
+        }
+
+        .stats {
+            display: flex;
+            justify-content: space-between;
+            margin-top: 15px;
+            padding: 15px;
+            background: #f0f7ff;
+            border-radius: 8px;
+            font-size: 14px;
+            color: #666;
+        }
+
+        @media (max-width: 768px) {
+            .container {
+                margin: 10px;
+            }
+            
+            .content {
+                padding: 20px;
+            }
+            
+            .button-group {
+                flex-direction: column;
+                gap: 10px;
+            }
+            
+            .btn {
+                width: 100%;
+            }
+            
+            .output-header {
+                flex-direction: column;
+                align-items: flex-start;
+                gap: 15px;
+            }
+            
+            .stats {
+                flex-direction: column;
+                gap: 5px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🚀 Prompt组装工具</h1>
+            <p>专业的System Prompt和User Prompt组装助手</p>
+        </div>
+        
+        <div class="content">
+            <div class="input-section">
+                <div class="input-group">
+                    <label for="systemPrompt">📋 System Prompt</label>
+                    <textarea 
+                        id="systemPrompt" 
+                        rows="6" 
+                        placeholder="请输入系统提示词，例如：你是一个专业的AI助手，具有丰富的知识和经验..."
+                    ></textarea>
+                </div>
+                
+                <div class="input-group">
+                    <label for="userPrompt">👤 User Prompt</label>
+                    <textarea 
+                        id="userPrompt" 
+                        rows="4" 
+                        placeholder="请输入用户提示词，例如：帮我写一篇关于人工智能发展的文章..."
+                    ></textarea>
+                </div>
+            </div>
+            
+            <div class="output-section">
+                <div class="output-header">
+                    <h3>📤 组装结果</h3>
+                    <div class="button-group">
+                        <button class="btn btn-primary" onclick="assemblePrompt()">🔧 组装Prompt</button>
+                        <button class="btn btn-success" onclick="copyToClipboard()">📋 复制结果</button>
+                        <button class="btn btn-warning" onclick="clearAll()">🗑️ 清除所有</button>
+                    </div>
+                </div>
+                
+                <textarea 
+                    id="outputArea" 
+                    class="output-area" 
+                    readonly 
+                    placeholder="组装后的完整prompt将显示在这里..."
+                ></textarea>
+                
+                <div class="stats">
+                    <span id="systemCount">System Prompt: 0 字符</span>
+                    <span id="userCount">User Prompt: 0 字符</span>
+                    <span id="totalCount">总计: 0 字符</span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div id="toast" class="toast"></div>
+
+    <script>
+        // 实时更新字符统计
+        document.getElementById('systemPrompt').addEventListener('input', updateStats);
+        document.getElementById('userPrompt').addEventListener('input', updateStats);
+
+        function updateStats() {
+            const systemText = document.getElementById('systemPrompt').value;
+            const userText = document.getElementById('userPrompt').value;
+            const total = systemText.length + userText.length;
+
+            document.getElementById('systemCount').textContent = `System Prompt: ${systemText.length} 字符`;
+            document.getElementById('userCount').textContent = `User Prompt: ${userText.length} 字符`;
+            document.getElementById('totalCount').textContent = `总计: ${total} 字符`;
+        }
+
+        function assemblePrompt() {
+            const systemPrompt = document.getElementById('systemPrompt').value.trim();
+            const userPrompt = document.getElementById('userPrompt').value.trim();
+
+            if (!systemPrompt && !userPrompt) {
+                showToast('请至少输入一个prompt内容！', 'warning');
+                return;
+            }
+
+            let assembledPrompt = '';
+
+            if (systemPrompt) {
+                assembledPrompt += `System: ${systemPrompt}`;
+            }
+
+            if (systemPrompt && userPrompt) {
+                assembledPrompt += '\n\n';
+            }
+
+            if (userPrompt) {
+                assembledPrompt += `Human: ${userPrompt}`;
+            }
+
+            document.getElementById('outputArea').value = assembledPrompt;
+            showToast('Prompt组装完成！', 'success');
+        }
+
+        async function copyToClipboard() {
+            const outputArea = document.getElementById('outputArea');
+            const content = outputArea.value;
+
+            if (!content.trim()) {
+                showToast('没有内容可复制，请先组装prompt！', 'warning');
+                return;
+            }
+
+            try {
+                await navigator.clipboard.writeText(content);
+                showToast('复制成功！', 'success');
+                
+                // 选中文本提供视觉反馈
+                outputArea.select();
+                setTimeout(() => {
+                    outputArea.setSelectionRange(0, 0);
+                }, 500);
+            } catch (err) {
+                // 降级方案
+                outputArea.select();
+                try {
+                    document.execCommand('copy');
+                    showToast('复制成功！', 'success');
+                } catch (e) {
+                    showToast('复制失败，请手动选择复制', 'error');
+                }
+            }
+        }
+
+        function clearAll() {
+            if (confirm('确定要清除所有内容吗？')) {
+                document.getElementById('systemPrompt').value = '';
+                document.getElementById('userPrompt').value = '';
+                document.getElementById('outputArea').value = '';
+                updateStats();
+                showToast('所有内容已清除！', 'success');
+            }
+        }
+
+        function showToast(message, type = 'success') {
+            const toast = document.getElementById('toast');
+            toast.textContent = message;
+            
+            // 设置不同类型的颜色
+            const colors = {
+                success: '#4CAF50',
+                warning: '#FF9800',
+                error: '#f44336'
+            };
+            
+            toast.style.backgroundColor = colors[type] || colors.success;
+            toast.classList.add('show');
+
+            setTimeout(() => {
+                toast.classList.remove('show');
+            }, 3000);
+        }
+
+        // 初始化统计
+        updateStats();
+
+        // 添加快捷键支持
+        document.addEventListener('keydown', function(e) {
+            // Ctrl/Cmd + Enter 组装
+            if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
+                e.preventDefault();
+                assemblePrompt();
+            }
+            
+            // Ctrl/Cmd + C 在输出区域时复制
+            if ((e.ctrlKey || e.metaKey) && e.key === 'c' && 
+                document.activeElement === document.getElementById('outputArea')) {
+                copyToClipboard();
+            }
+            
+            // Ctrl/Cmd + R 清除所有
+            if ((e.ctrlKey || e.metaKey) && e.key === 'r') {
+                e.preventDefault();
+                clearAll();
+            }
+        });
+
+        // 自动保存到本地存储
+        function saveToLocal() {
+            const data = {
+                systemPrompt: document.getElementById('systemPrompt').value,
+                userPrompt: document.getElementById('userPrompt').value,
+                timestamp: new Date().getTime()
+            };
+            localStorage.setItem('promptTool_data', JSON.stringify(data));
+        }
+
+        function loadFromLocal() {
+            const saved = localStorage.getItem('promptTool_data');
+            if (saved) {
+                try {
+                    const data = JSON.parse(saved);
+                    // 只加载24小时内的数据
+                    if (new Date().getTime() - data.timestamp < 24 * 60 * 60 * 1000) {
+                        document.getElementById('systemPrompt').value = data.systemPrompt || '';
+                        document.getElementById('userPrompt').value = data.userPrompt || '';
+                        updateStats();
+                    }
+                } catch (e) {
+                    console.log('Failed to load saved data');
+                }
+            }
+        }
+
+        // 页面加载时恢复数据
+        window.addEventListener('load', loadFromLocal);
+
+        // 输入时自动保存
+        document.getElementById('systemPrompt').addEventListener('input', saveToLocal);
+        document.getElementById('userPrompt').addEventListener('input', saveToLocal);
+    </script>
+</body>
+</html>
